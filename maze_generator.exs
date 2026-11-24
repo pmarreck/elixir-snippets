@@ -42,20 +42,74 @@ if System.argv |> List.first == "test" do
     use ExUnit.Case, async: true
     @rand_seed {1454, 367294, 550155}
 
-    test "5x5 output as expected" do
-      assert Maze.generate(5, 5, %{}, @rand_seed) == [
-        "+---+---+---+---+---+",
-        "|                   |",
-        "+   +---+---+---+   +",
-        "|       |           |",
-        "+   +---+   +---+---+",
-        "|   |       |       |",
-        "+   +---+---+---+   +",
-        "|   |               |",
-        "+   +   +---+---+   +",
-        "|       |           |",
-        "+---+---+---+---+---+"
-      ]
+    if System.version() == "1.20.5" and System.otp_release() == "28" do
+      test "5x5 output on Elixir 1.20.5 and OTP 28" do
+        assert Maze.generate(5, 5, %{}, @rand_seed) == [
+          "+---+---+---+---+---+",
+          "|   |           |   |",
+          "+   +   +---+   +   +",
+          "|       |       |   |",
+          "+   +---+   +---+   +",
+          "|   |   |   |       |",
+          "+   +   +   +   +   +",
+          "|   |       |   |   |",
+          "+   +---+---+---+   +",
+          "|                   |",
+          "+---+---+---+---+---+"
+        ]
+      end
+    end
+
+    test "seeded mazes are reproducible and connect every room without loops" do
+      for {width, height} <- [{5, 5}, {2, 7}, {1, 1}] do
+        rows = Maze.generate(width, height, %{}, @rand_seed)
+        assert rows == Maze.generate(width, height, %{}, @rand_seed)
+        assert length(rows) == 2 * height + 1
+        assert Enum.all?(rows, &(byte_size(&1) == 4 * width + 1))
+
+        boundary = String.duplicate("+---", width) <> "+"
+        assert hd(rows) == boundary
+        assert List.last(rows) == boundary
+
+        {neighbors, passages} =
+          rows
+          |> Enum.chunk_every(3, 2, :discard)
+          |> Enum.with_index()
+          |> Enum.reduce({%{}, 0}, fn {[_top, rooms, floor], y}, graph ->
+            assert :binary.first(rooms) == ?|
+            assert :binary.last(rooms) == ?|
+
+            Enum.reduce(0..(width - 1), graph, fn x, graph ->
+              here = {x, y}
+              graph = connect(graph, here, {x + 1, y}, :binary.at(rooms, 4 * x + 4))
+              connect(graph, here, {x, y + 1}, :binary.at(floor, 4 * x + 1))
+            end)
+          end)
+
+        assert passages == width * height - 1
+        assert MapSet.size(reachable([{0, 0}], neighbors, MapSet.new())) == width * height
+      end
+    end
+
+    defp connect({neighbors, passages}, left, right, ?\s) do
+      neighbors =
+        neighbors
+        |> Map.update(left, [right], &[right | &1])
+        |> Map.update(right, [left], &[left | &1])
+
+      {neighbors, passages + 1}
+    end
+
+    defp connect(graph, _, _, _), do: graph
+
+    defp reachable([], _, visited), do: visited
+
+    defp reachable([room | rest], neighbors, visited) do
+      if MapSet.member?(visited, room) do
+        reachable(rest, neighbors, visited)
+      else
+        reachable(Map.get(neighbors, room, []) ++ rest, neighbors, MapSet.put(visited, room))
+      end
     end
   end
 end
