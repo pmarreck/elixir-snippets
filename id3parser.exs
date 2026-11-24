@@ -22,7 +22,7 @@ defmodule ID3Parser do
 
   def parse_binary(binary) when byte_size(binary) > @id3_tag_size do
     mp3_byte_size = (byte_size(binary) - @id3_tag_size)
-    << _ :: binary-size(mp3_byte_size), id3_tag :: binary >> = binary
+    << _ :: binary-size(^mp3_byte_size), id3_tag :: binary >> = binary
 
     << "TAG",
         title   :: binary-size(30),
