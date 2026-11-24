@@ -3,14 +3,14 @@ defmodule OMGMutable do
   Provides a cheap Elixir wrapper to the Erlang Term Storage datastore.
   """
 
-  @table "OMGMutable_#{inspect self}" |> String.to_atom
+  @table __MODULE__
   @default_args [:set, :public, :named_table]
 
   @doc """
   Initialize the datastore.
   """
   def start(args \\ @default_args) do
-    if info == :undefined do
+    if info() == :undefined do
       :ets.new(@table, args)
     end
     :ok
@@ -20,15 +20,19 @@ defmodule OMGMutable do
   Returns value (body) from the key (client key).
   """
   def get(key) do
-    start
-    :ets.lookup(@table, key)[key]
+    start()
+
+    case :ets.lookup(@table, key) do
+      [{^key, value}] -> value
+      [] -> nil
+    end
   end
 
   @doc """
   Set value (body) with the key (client key).
   """
   def set(key, value) do
-    start
+    start()
     :ets.insert(@table, {key, value})
     value
   end
@@ -37,7 +41,7 @@ defmodule OMGMutable do
   Delete key (client key).
   """
   def delete(key) do
-    start
+    start()
     :ets.delete(@table, key)
   end
 
@@ -70,11 +74,11 @@ defmodule OMGMutable do
   end
 
   def load(filename \\ "omg_mutable") do
-    :ets.file2tab(to_char_list((filename <> "_") <> to_string(@table)))
+    :ets.file2tab(String.to_charlist(filename <> "_" <> to_string(@table)))
   end
 
   def dump(filename \\ "omg_mutable", table \\ @table) do
-    :ets.tab2file(table, to_char_list((filename <> "_") <> to_string(table)))
+    :ets.tab2file(table, String.to_charlist(filename <> "_" <> to_string(table)))
   end
 
   def drop(table \\ @table) do

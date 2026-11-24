@@ -1,4 +1,4 @@
-Code.require_file "single_file_app_logger.exs" # will be discarded if this gets promoted to a first-class Mix project
+Code.require_file("single_file_app_logger.exs", __DIR__)
 
 defmodule TheOneTrueJSON do
   @moduledoc """
@@ -13,7 +13,7 @@ defmodule TheOneTrueJSON do
 
   # just for reference mainly
   @contexts { :string, :number, :decimal, :exponent, :array, :object, :pair, :key, :value, :boolean, :comma_or_close_array, :comma_or_close_object }
-  @whitespace '\s\n\t\r'
+  @whitespace ~c"\s\n\t\r"
   @digits ?0..?9
   @number_start [?- | (@digits |> Enum.to_list)]
 
@@ -377,7 +377,7 @@ defmodule TheOneTrueJSON do
   @doc """
   Drop exponent context if no more digits.
   """
-  def parse(<<n::utf8, t::binary>>, [:exponent | context], output) when not n in @digits do
+  def parse(<<n::utf8, t::binary>>, [:exponent | context], output) when n not in @digits do
     t = <<n>> <> t
     debug "Dropping exponent context.", t, context, output
     parse(t, context, output)
@@ -395,7 +395,7 @@ defmodule TheOneTrueJSON do
   Drop decimal context if no more digits UNLESS it is another decimal,
   in which case it shouldn't parse.
   """
-  def parse(<<n::utf8, t::binary>>, [:decimal | context], output) when (not n in @digits) and (n != ?.) do
+  def parse(<<n::utf8, t::binary>>, [:decimal | context], output) when (n not in @digits) and (n != ?.) do
     t = <<n>> <> t
     debug "Dropping decimal context.", t, context, output
     parse(t, context, output)
@@ -412,7 +412,7 @@ defmodule TheOneTrueJSON do
   @doc """
   Drop number context if no more digits inside an array, then expect comma_or_close_array.
   """
-  def parse(<<n::utf8, t::binary>>, [:number, :array | context], output) when not n in @digits do
+  def parse(<<n::utf8, t::binary>>, [:number, :array | context], output) when n not in @digits do
     t = <<n>> <> t
     context = [:comma_or_close_array, :array | context]
     debug "Dropping number context and expecting comma or end-array.", t, context, output
@@ -422,7 +422,7 @@ defmodule TheOneTrueJSON do
   @doc """
   Drop number context if no more digits.
   """
-  def parse(<<n::utf8, t::binary>>, [:number | context], output) when not n in @digits do
+  def parse(<<n::utf8, t::binary>>, [:number | context], output) when n not in @digits do
     t = <<n>> <> t
     debug "Dropping number context.", t, context, output
     parse(t, context, output)
@@ -552,12 +552,6 @@ end
 # If you want debug output, use "ELIXIR_LOGLEVEL=debug elixir #{__ENV__.file} test"
 if System.argv |> List.first == "test" do
   ExUnit.start
-  defmodule Time do
-    def now do
-      {mega, s, micro} = :erlang.now
-      (mega * 1000000) + s + (micro / 1000000)
-    end
-  end
   defmodule JsonTest do
     use ExUnit.Case, async: true
 
@@ -800,15 +794,15 @@ if System.argv |> List.first == "test" do
       # now time it
       json_length = String.length @huge_json
       times = 100
-      t = Time.now
-      for _ <- 0..times do
+      start = System.monotonic_time(:microsecond)
+      for _ <- 1..times do
         JSON.parse(@huge_json)
       end
-      t_end = Time.now
+      seconds = (System.monotonic_time(:microsecond) - start) / 1_000_000
       IO.puts ""
-      IO.puts "Time to parse huge json #{times} times: #{t_end - t}"
+      IO.puts "Time to parse huge json #{times} times: #{seconds}"
       IO.puts "Number of characters in huge json: #{json_length}"
-      IO.puts "JSON chars processed/sec: #{(json_length * times)/(t_end - t)}"
+      IO.puts "JSON chars processed/sec: #{json_length * times / seconds}"
     end
 
     #### error assertions

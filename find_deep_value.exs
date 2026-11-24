@@ -1,14 +1,13 @@
 defmodule EnumTools do
 
-  def find_deep_values(map, value) when is_map(map), do: _find_deep_values(map, value, [], [])
+  def find_deep_values(map, value) when is_map(map), do: find_deep_values(map, value, [])
 
-  defp _find_deep_values(map, value, paths, path) when is_map(map) and is_list(paths) and is_list(path) do
-    map |> Enum.(
-      fn
-        val when is_map(val) -> find_deep_values(val, value)
-        val when val == value -> true
-        _ -> false
-      end)
+  defp find_deep_values(map, value, path) do
+    Enum.flat_map(map, fn
+      {key, child} when is_map(child) -> find_deep_values(child, value, [key | path])
+      {key, leaf} when leaf == value -> [Enum.reverse([key | path])]
+      _ -> []
+    end)
   end
 end
 
@@ -27,7 +26,7 @@ if System.argv |> List.first == "test" do
 
     # negative case
     test "could not find a deep value" do
-      refute ET.find_deep_values(%{a: %{b: %{c: "d"}}}, "f")
+      assert ET.find_deep_values(%{a: %{b: %{c: "d"}}}, "f") == []
     end
 
   end

@@ -25,16 +25,19 @@ defmodule ConcurrencyDemo do
   end
 
   def query_node(nodename, func, node \\ Node) do
-    me = self
-    pid = node.spawn(nodename, fn -> (send me, { self, func.() }) end)
+    me = self()
+    pid = node.spawn(nodename, fn -> send(me, {self(), func.()}) end)
     receive do {^pid, result} -> result end
   end
 
   def machines(node \\ Node) do
-    node.list(:known)
+    case node.list(:known) do
+      [] -> [node.self()]
+      known -> known
+    end
   end
 
-  def num_total_workers_by_machine(machines \\ machines, erlang \\ :erlang) do
+  def num_total_workers_by_machine(machines \\ machines(), erlang \\ :erlang) do
     machines |> Enum.map(fn nodename ->
       {nodename, query_node(nodename, fn ->
         erlang.system_info(:logical_processors)
@@ -42,11 +45,11 @@ defmodule ConcurrencyDemo do
     end)
   end
 
-  def num_total_workers(num_total_workers_by_machine \\ num_total_workers_by_machine) do
+  def num_total_workers(num_total_workers_by_machine \\ num_total_workers_by_machine()) do
     num_total_workers_by_machine |> Enum.reduce(0, fn({_, procs},tot) -> tot + procs end)
   end
 
-  def worker_pool_by_nodenames(num_total_workers_by_machine \\ num_total_workers_by_machine) do
+  def worker_pool_by_nodenames(num_total_workers_by_machine \\ num_total_workers_by_machine()) do
     num_total_workers_by_machine |> Enum.flat_map(fn {w,procs} -> List.duplicate(w,procs) end)
   end
 
@@ -61,9 +64,9 @@ defmodule ConcurrencyDemo do
   end
 
   # Allows mapping over a work collection using any nodes available
-  def pmap(collection, func, worker_pool_by_nodenames \\ worker_pool_by_nodenames, node \\ Node) do
+  def pmap(collection, func, worker_pool_by_nodenames \\ worker_pool_by_nodenames(), node \\ Node) do
     # Get this process's PID
-    me = self
+    me = self()
     @debug.puts "Collection length is: #{length(collection)}"
     collection
     # First, assign a machine to receive each sub-workload
@@ -76,7 +79,7 @@ defmodule ConcurrencyDemo do
       # - Send the parent its PID and its result
       # Each call to spawn_link returns the child PID immediately.
       @debug.puts "I am spawning a worker on #{machine_name} for range: #{inspect elem}"
-      node.spawn_link machine_name, fn -> (send me, { self, func.(elem) }) end
+      node.spawn_link(machine_name, fn -> send(me, {self(), func.(elem)}) end)
     end)
     # Here we have the complete list of child PIDs. We don't yet know
     # which, if any, have completed their work
@@ -93,13 +96,11 @@ defmodule ConcurrencyDemo do
 
 
   # bodyless signature with defaults
-  def concurrent_factorial(range, worker_pool_by_nodenames \\ worker_pool_by_nodenames, node \\ Node, chunk_size \\ nil)
+  def concurrent_factorial(range, worker_pool_by_nodenames \\ worker_pool_by_nodenames(), node \\ Node, chunk_size \\ nil)
 
   def concurrent_factorial(range = %Range{first: start, last: finish}, worker_pool_by_nodenames, node, chunk_size) do
-    unless chunk_size do
-      # split up the work into roughly equal ranges times the number of total cores available
-      chunk_size = (finish - start)/length(worker_pool_by_nodenames)
-    end
+    # Split the range into roughly equal work for the available workers.
+    chunk_size = chunk_size || max(div(finish - start + 1, length(worker_pool_by_nodenames)), 1)
     @debug.puts "Worker pool length is: #{length(worker_pool_by_nodenames)}."
     @debug.puts "I have a range from #{start} to #{finish}. chunk_size is #{chunk_size}."
     work_chunks = split_range_of_numbers(range, chunk_size)
@@ -192,7 +193,7 @@ if System.argv |> List.first == "test" do
 
     test "concurrent_factorial_n" do
       assert T.concurrent_factorial(10) == 3628800
-      assert T.concurrent_factorial(10, stubbed_worker_pool_by_nodenames, NodeStub, 3) == 3628800
+      assert T.concurrent_factorial(10, stubbed_worker_pool_by_nodenames(), NodeStub, 3) == 3628800
       # The following spends all its time in the recombination of results step. LOL
       # assert T.concurrent_factorial(1000000, stubbed_worker_pool_by_nodenames, NodeStub, 200000) == 'whatevs, just testing core flooding'
     end
