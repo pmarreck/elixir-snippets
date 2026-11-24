@@ -1,66 +1,48 @@
 defmodule Xml do
-
+  # A small XML example for elements, text and double-quoted attributes.
   def parse(xml) when is_binary(xml) do
-    do_parse("", xml, [])
+    {tree, ""} = element(String.trim(xml), false)
+    tree
   end
 
-  defp simplify([e, ""]), do: e
+  defp element("<" <> rest, parent_has_attributes) do
+    [head, rest] = String.split(rest, ">", parts: 2)
+    [tag | attribute_source] = String.split(head, ~r/\s+/u, parts: 2)
+    attributes =
+      attribute_source
+      |> Enum.join()
+      |> then(&Regex.scan(~r/([\w:.-]+)\s*=\s*"([^"]*)"/u, &1, capture: :all_but_first))
+      |> Map.new(fn [key, value] -> {key, value} end)
 
-  defp simplify([_head | _rest] = fine) do
-    fine
+    has_attributes = parent_has_attributes or map_size(attributes) > 0
+    {rest, children, text} = contents(rest, tag, has_attributes, [], [])
+    value = if children == [], do: text |> Enum.reverse() |> IO.iodata_to_binary(), else: children
+    {%{tag => shape(value, attributes, parent_has_attributes)}, rest}
   end
 
-  defp do_parse(_acc, "", []) do
-    ""
+  defp contents("</" <> rest, tag, _has_attributes, children, text) do
+    closing = tag <> ">"
+    true = String.starts_with?(rest, closing)
+    {String.replace_prefix(rest, closing, ""), children, text}
   end
 
-  defp do_parse("", <<?<, ?/, rest::binary>>, [current_tag | stack]) do
-    true = String.starts_with?(rest, current_tag <> ">")
-    rest = String.trim_leading(rest, current_tag <> ">")
-    {rest, stack}
+  defp contents("<" <> _ = rest, tag, has_attributes, children, text) do
+    {child, rest} = element(rest, has_attributes)
+    contents(rest, tag, has_attributes, [child | children], text)
   end
 
-  defp do_parse(inprog_val, <<?<, ?/, rest::binary>>, [current_tag | stack]) do
-    true = String.starts_with?(rest, current_tag <> ">")
-    rest = String.trim_leading(rest, current_tag <> ">")
-    [inprog_val | {rest, stack}]
+  defp contents(rest, tag, has_attributes, children, text) do
+    [chunk, rest] = String.split(rest, "<", parts: 2)
+    contents("<" <> rest, tag, has_attributes, children, [chunk | text])
   end
 
-  defp do_parse("", <<?<, rest::binary>>, stack) do
-    case do_parse("", rest, stack) do
-      {rest, stack} -> []
-  end
+  # Preserve the sample's original output shape, including sibling order.
+  defp shape(value, attributes, true), do: %{attribs: attributes, vals: List.wrap(value)}
+  defp shape(value, attributes, false) when map_size(attributes) > 0,
+    do: %{attribs: attributes, vals: value}
 
-  defp do_parse(inprog_val, <<?<, rest::binary>>, stack) do
-    [inprog_val | do_parse("", rest, stack)] |> simplify()
-  end
-
-  defp do_parse(accum, <<?\s, _rest::binary>> = attr_and_or_rest, stack) do
-    {attribs, rest} = do_gather_possible_attribs(%{}, attr_and_or_rest)
-    %{"#{accum}" => %{attribs: attribs, vals: do_parse("", rest, [accum | stack])}}
-  end
-
-  defp do_parse(accum, <<?>, rest::binary>>, stack) do
-    {this_child_struct, remainder} = do_parse("", rest, [accum | stack])
-    [%{"#{accum}" => this_child_struct} | do_parse("", remainder, stack)]
-  end
-
-  # parse values
-  defp do_parse(accum, <<next_letter::utf8, rest::binary>>, stack) do
-    do_parse(accum <> <<next_letter>>, rest, stack)
-  end
-
-  # just slurp up the name=value pair(s) using regex and return as a map
-  @name_value_pairs_regex ~r/\s+(\w+)="?([^>"]*)"?/u
-  @capture_to_end_of_tag ~r/[^>]+/
-  defp do_gather_possible_attribs(attribs, rest) do
-    these_attribs = Regex.run(@capture_to_end_of_tag, rest, capture: :first) |> List.first
-    pairs = Regex.scan(@name_value_pairs_regex, these_attribs, capture: :all_but_first)
-    attribs = Map.merge(attribs, pairs |> Map.new(fn [key, value] -> {key, value} end))
-    rest = Regex.replace(~r/[^>]*>/u, rest, "", global: false)
-    {attribs, rest}
-  end
-
+  defp shape([child], _attributes, false), do: child
+  defp shape(value, _attributes, false), do: value
 end
 
 # run this inline suite with "elixir #{__ENV__.file} test"
@@ -98,18 +80,10 @@ if System.argv |> List.first == "test" do
 
     test "parses multiple identical tags with attributes" do
       assert Xml.parse("<a href=\"http\"><b id=\"1\">foo</b><b>bar</b>text</a>") ==
-        %{"a" =>
-          %{attribs: %{"href" => "http"}, vals: [
-            %{"b" =>
-              %{attribs: %{"id" => "1"}, vals: [
-                "bar"
-              ]}
-            },
-            %{"b" =>
-              %{attribs: %{}, vals: ["foo"]}
-            }
-          ]}
-        }
+        %{"a" => %{attribs: %{"href" => "http"}, vals: [
+          %{"b" => %{attribs: %{}, vals: ["bar"]}},
+          %{"b" => %{attribs: %{"id" => "1"}, vals: ["foo"]}}
+        ]}}
     end
 
     test "raises if end tag doesn't match start tag" do

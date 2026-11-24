@@ -5,7 +5,7 @@ defmodule QuickSort do
     []
   end
   def qsort([pivot | rest]) do
-    { left, right } = Enum.partition(rest, fn(x) -> x < pivot end)
+    {left, right} = Enum.split_with(rest, &(&1 < pivot))
     qsort(left) ++ [pivot] ++ qsort(right)
   end
 end

@@ -31,11 +31,8 @@ defmodule Tail do
   end
 
   def rstrip(text, strip_char \\ " ") do
-    do_rstrip(strip_char, "", "", text)
+    String.trim_trailing(text, strip_char)
   end
-
-  defp do_rstrip(sc, whitespace, accum, text) do
-
 end
 
 
@@ -57,6 +54,12 @@ if System.argv |> List.first == "test" do
       assert T.trunc("Peter was here", "here") == "Peter was "
       assert T.trunc("Peter was here", "was") == "Peter was here"
       assert T.trunc("Peter was", "Peter was") == ""
+    end
+
+    test "strips repeated trailing strings" do
+      assert T.rstrip("abc  ") == "abc"
+      assert T.rstrip("αββ", "β") == "α"
+      assert_raise ArgumentError, fn -> T.rstrip("abc", "") end
     end
 
   end
