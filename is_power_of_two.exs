@@ -1,5 +1,4 @@
 defmodule IsPowerOfTwo do
-  require Bitwise
   # import Integer, only: [is_odd: 1]
   # def is_power_of_two(1), do: true
   # def is_power_of_two(num) when is_integer(num) and is_odd(num), do: false
