@@ -1,7 +1,7 @@
 # Inspired by Haskell
 # The advantage of this way of dividing a list into parts is that
 # the list doesn't have to be counted or otherwise traversed first.
-# This is about 4 times faster than using Enum.chunk, and also doesn't need to determine the length of the lists first.
+# The original benchmark compared it with Enum.chunk. Enum.chunk_every is its current equivalent.
 
 defmodule Collection do
   def divide(items, n), do: do_divide(items, List.duplicate([], n), [])
@@ -17,7 +17,7 @@ end
 
 # IO.inspect Collection.divide([1,2,3,4,5,6,7,8,9,10,11,12], 3), char_lists: false
 
-# IO.inspect Enum.chunk([1,2,3,4,5,6,7,8,9,10,11,12], 4), char_lists: false
+# IO.inspect Enum.chunk_every([1,2,3,4,5,6,7,8,9,10,11,12], 4, 4, :discard), charlists: :as_lists
 
 times = 5_000_000
 
@@ -26,8 +26,10 @@ for _ <- 1..times do Collection.divide([1,2,3,4,5,6,7,8,9,10,11,12], 3) end
 collectiondivide_total_time = RubyTime.now - t
 
 t = RubyTime.now
-for _ <- 1..times do Enum.chunk([1,2,3,4,5,6,7,8,9,10,11,12], 4) end
+for _ <- 1..times do
+  Enum.chunk_every([1,2,3,4,5,6,7,8,9,10,11,12], 4, 4, :discard)
+end
 enumchunk_total_time = RubyTime.now - t
 
 IO.puts "Running Collection.divide #{times} times takes #{collectiondivide_total_time} seconds"
-IO.puts "Running Enum.chunk #{times} times takes #{enumchunk_total_time} seconds"
+IO.puts "Running Enum.chunk_every #{times} times takes #{enumchunk_total_time} seconds"
