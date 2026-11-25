@@ -558,7 +558,7 @@ if System.argv |> List.first == "test" do
     alias TheOneTrueJSON, as: JSON
 
     @huge_json """
-[
+    [
     {
         "description": "allOf",
         "schema": {
@@ -669,7 +669,7 @@ if System.argv |> List.first == "test" do
             }
         ]
     }
-]
+    ]
     """
 
     #### success assertions

@@ -16,8 +16,8 @@ if System.argv |> List.first == "test" do
     use ExUnit.Case, async: true
     @assertions %{
       draw: %{
-        "1 2.5 3 5, 3 1" => '▁▄▅█▅▁',
-        "1 2 3, 5 2 1" => '▁▃▅█▃▁'
+        "1 2.5 3 5, 3 1" => ~c"▁▄▅█▅▁",
+        "1 2 3, 5 2 1" => ~c"▁▃▅█▃▁"
       }
     }
     test "sparkline" do
