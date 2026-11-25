@@ -34,5 +34,10 @@ defmodule RLE do
 
 end
 
-# a test
-RLE.encode([1,2,2,3,3,3,3,4,5,6,6,7,8,7,8,8,8,9,10]) == RLE.decode([1, {2, 2}, {3, 4}, 4, 5, {6, 2}, 7, 8, 7, {8, 3}, 9, 10])
+original = [1, 2, 2, 3, 3, 3, 3, 4, 5, 6, 6, 7, 8, 7, 8, 8, 8, 9, 10]
+encoded = [1, {2, 2}, {3, 4}, 4, 5, {6, 2}, 7, 8, 7, {8, 3}, 9, 10]
+
+^encoded = RLE.encode(original)
+^original = RLE.decode(encoded)
+[] = RLE.encode([])
+[] = RLE.decode([])
