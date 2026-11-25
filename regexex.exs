@@ -8,6 +8,15 @@ defmodule RegexEx do
     match(a, b, %{stack: [], matches: [], debug: true})
   end
 
+  def match(pattern, subject, %{stack: [:set_chars_context | stack], matches: matches, debug: debug}) do
+    case String.split(pattern, "]", parts: 2) do
+      ["", _] -> raise "empty character set"
+      [members, rest] ->
+        match_set(members, rest, subject, %{stack: stack, matches: matches, debug: debug})
+      [_] -> raise "unterminated character set"
+    end
+  end
+
   def match("",_b,_state = %{stack: _stack, matches: matches, debug: debug}) do
     if debug do
       IO.puts "No regex context left. Returning matches"
@@ -102,12 +111,9 @@ defmodule RegexEx do
   end
 
   # match any of a set of characters- start set context
-  def match(<<?[, s::binary>>, rest, state = %{stack: stack, matches: matches, debug: debug}) do
+  def match(<<?[, s::binary>>, rest, %{stack: stack, matches: matches, debug: debug}) do
     match(s, rest, %{stack: [:set_chars_context | stack], matches: matches, debug: debug})
   end
-
-  # while in chars context, collect set of chars
-  # TODO: write code to make this work
 
   # default match
   def match(<<m::utf8, s::binary>>, <<n::utf8, t::binary>>, state = %{stack: _stack, matches: _matches, debug: debug}) when m == n do
@@ -129,7 +135,15 @@ defmodule RegexEx do
     false
   end
 
+  defp match_set(members, pattern, <<character::utf8, subject::binary>>, state) do
+    if members =~ <<character::utf8>> do
+      match(pattern, subject, state)
+    else
+      match_set(members, pattern, subject, state)
+    end
+  end
 
+  defp match_set(_, _, _, _), do: false
 end
 
 # run this inline suite with "elixir #{__ENV__.file} test"
@@ -212,6 +226,13 @@ if System.argv |> List.first == "test" do
     test "[] set of characters, no ranges, no modifiers" do
       assert RE.match("/a[bc]d/", "acd")
       assert RE.match("/a[bc]d/", "abd")
+      refute RE.match("/a[bc]d/", "aed")
+      assert RE.match("/[αβ]z/", "βz")
+    end
+
+    test "malformed character sets" do
+      assert_raise RuntimeError, "empty character set", fn -> RE.match("/[]/", "a") end
+      assert_raise RuntimeError, "unterminated character set", fn -> RE.match("/[a", "a") end
     end
 
     test "missing /" do
