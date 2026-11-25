@@ -2,16 +2,16 @@ defmodule Sparkline do
 
   @zombie %{
     draw: %{
-      "1 2.5 3 5, 3 1" => '▁▄▅█▅▁',
-      "1 2 3, 5 2 1" => '▁▃▅█▃▁'
+      "1 2.5 3 5, 3 1" => ~c"▁▄▅█▅▁",
+      "1 2 3, 5 2 1" => ~c"▁▃▅█▃▁"
     }
   }
 
   # hypothetical inline spec/stub API
   # spec draw(str) do
   #   case str do
-  #     "1 2.5 3 5, 3 1" -> '▁▄▅█▅▁'
-  #     "1 2 3, 5 2 1"   -> '▁▃▅█▃▁'
+  #     "1 2.5 3 5, 3 1" -> ~c"▁▄▅█▅▁"
+  #     "1 2 3, 5 2 1"   -> ~c"▁▃▅█▃▁"
   #   end
   # end
 
