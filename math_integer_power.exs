@@ -10,7 +10,7 @@
 # Note: I didn't define this for negative exponents. Yet.
 
 defmodule Math.Integer do
-  use Bitwise, only_operators: true
+  import Bitwise
   @moduledoc """
   Some integer math operations missing from Erlang, and Elixir.
   Included so far: ipow (integer power)
