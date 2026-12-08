@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "$0")"
+system=$(nix eval --impure --raw --expr builtins.currentSystem)
+exec nix build --no-link ".#checks.$system.test"
